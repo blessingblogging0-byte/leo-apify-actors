@@ -28,7 +28,8 @@
       "editor": "proxy",
       "default": {
         "useApifyProxy": true
-      }
+      },
+      "description": "Select Apify Proxy (use Residential for Shiksha or high-volume runs)."
     }
   },
   "required": [
