@@ -1,0 +1,98 @@
+{
+  "actorSpecification": 1,
+  "title": "Extracted Listings",
+  "description": "Structured records with name, URL, live INR price, rating, and brand.",
+  "fields": {
+    "type": "object",
+    "properties": {
+      "source_site": {
+        "type": "string",
+        "title": "Source Site"
+      },
+      "name": {
+        "type": "string",
+        "title": "Name"
+      },
+      "price_inr": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "title": "Price (INR)"
+      },
+      "currency": {
+        "type": "string",
+        "title": "Currency"
+      },
+      "rating": {
+        "type": [
+          "number",
+          "string",
+          "null"
+        ],
+        "title": "Rating"
+      },
+      "brand": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "title": "Brand"
+      },
+      "url": {
+        "type": "string",
+        "title": "URL"
+      }
+    },
+    "additionalProperties": true
+  },
+  "views": {
+    "overview": {
+      "title": "Overview",
+      "transformation": {
+        "fields": [
+          "name",
+          "price_inr",
+          "currency",
+          "brand",
+          "rating",
+          "url",
+          "source_site"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "name": {
+            "label": "Name",
+            "format": "text"
+          },
+          "price_inr": {
+            "label": "Price (INR)",
+            "format": "number"
+          },
+          "currency": {
+            "label": "Currency",
+            "format": "text"
+          },
+          "brand": {
+            "label": "Brand",
+            "format": "text"
+          },
+          "rating": {
+            "label": "Rating",
+            "format": "text"
+          },
+          "url": {
+            "label": "URL",
+            "format": "link"
+          },
+          "source_site": {
+            "label": "Source",
+            "format": "text"
+          }
+        }
+      }
+    }
+  }
+}
