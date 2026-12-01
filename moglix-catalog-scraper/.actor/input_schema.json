@@ -1,0 +1,37 @@
+{
+  "title": "Moglix B2B Industrial Catalog & Price Scraper Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "startUrls": {
+      "title": "Start URLs",
+      "type": "array",
+      "description": "Public category or listing URLs on moglix.com.",
+      "editor": "requestListSources",
+      "prefill": [
+        {
+          "url": "https://www.moglix.com/safety-and-security/safety-shoes/116111700"
+        }
+      ]
+    },
+    "maxItems": {
+      "title": "Max Items",
+      "type": "integer",
+      "description": "Maximum number of clean records to extract.",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 5000
+    },
+    "proxyConfiguration": {
+      "title": "Proxy Configuration",
+      "type": "object",
+      "editor": "proxy",
+      "default": {
+        "useApifyProxy": true
+      }
+    }
+  },
+  "required": [
+    "startUrls"
+  ]
+}
