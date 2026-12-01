@@ -1,0 +1,115 @@
+{
+  "actorSpecification": 1,
+  "title": "Extracted Listings",
+  "description": "Deduplicated structured records with name, live INR price, brand, rating, URL, page number, and scrape timestamp.",
+  "fields": {
+    "type": "object",
+    "properties": {
+      "source_site": {
+        "type": "string",
+        "title": "Source Site"
+      },
+      "name": {
+        "type": "string",
+        "title": "Name"
+      },
+      "price_inr": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "title": "Price (INR)"
+      },
+      "currency": {
+        "type": "string",
+        "title": "Currency"
+      },
+      "brand": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "title": "Brand"
+      },
+      "rating": {
+        "type": [
+          "number",
+          "string",
+          "null"
+        ],
+        "title": "Rating"
+      },
+      "url": {
+        "type": "string",
+        "title": "URL"
+      },
+      "category_url": {
+        "type": "string",
+        "title": "Category URL"
+      },
+      "page_number": {
+        "type": "integer",
+        "title": "Page"
+      },
+      "scraped_at": {
+        "type": "string",
+        "title": "Scraped At (UTC)"
+      }
+    },
+    "additionalProperties": true
+  },
+  "views": {
+    "overview": {
+      "title": "Overview",
+      "transformation": {
+        "fields": [
+          "name",
+          "price_inr",
+          "currency",
+          "brand",
+          "rating",
+          "url",
+          "page_number",
+          "scraped_at"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "name": {
+            "label": "Name",
+            "format": "text"
+          },
+          "price_inr": {
+            "label": "Price (INR)",
+            "format": "number"
+          },
+          "currency": {
+            "label": "Currency",
+            "format": "text"
+          },
+          "brand": {
+            "label": "Brand",
+            "format": "text"
+          },
+          "rating": {
+            "label": "Rating",
+            "format": "text"
+          },
+          "url": {
+            "label": "URL",
+            "format": "link"
+          },
+          "page_number": {
+            "label": "Page",
+            "format": "number"
+          },
+          "scraped_at": {
+            "label": "Scraped At",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+}

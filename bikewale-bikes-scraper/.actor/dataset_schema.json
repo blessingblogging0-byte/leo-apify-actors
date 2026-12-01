@@ -1,7 +1,7 @@
 {
   "actorSpecification": 1,
   "title": "Extracted Listings",
-  "description": "Structured records with name, URL, live INR price, rating, and brand.",
+  "description": "Deduplicated structured records with name, live INR price, brand, rating, URL, page number, and scrape timestamp.",
   "fields": {
     "type": "object",
     "properties": {
@@ -24,6 +24,13 @@
         "type": "string",
         "title": "Currency"
       },
+      "brand": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "title": "Brand"
+      },
       "rating": {
         "type": [
           "number",
@@ -32,16 +39,21 @@
         ],
         "title": "Rating"
       },
-      "brand": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "title": "Brand"
-      },
       "url": {
         "type": "string",
         "title": "URL"
+      },
+      "category_url": {
+        "type": "string",
+        "title": "Category URL"
+      },
+      "page_number": {
+        "type": "integer",
+        "title": "Page"
+      },
+      "scraped_at": {
+        "type": "string",
+        "title": "Scraped At (UTC)"
       }
     },
     "additionalProperties": true
@@ -57,7 +69,8 @@
           "brand",
           "rating",
           "url",
-          "source_site"
+          "page_number",
+          "scraped_at"
         ]
       },
       "display": {
@@ -87,9 +100,13 @@
             "label": "URL",
             "format": "link"
           },
-          "source_site": {
-            "label": "Source",
-            "format": "text"
+          "page_number": {
+            "label": "Page",
+            "format": "number"
+          },
+          "scraped_at": {
+            "label": "Scraped At",
+            "format": "date"
           }
         }
       }

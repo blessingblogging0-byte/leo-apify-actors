@@ -1,0 +1,16 @@
+{
+  "actorSpecification": 1,
+  "name": "industrybuying-catalog-scraper",
+  "title": "IndustryBuying B2B Industrial Catalog & Price Scraper",
+  "description": "Scrape Indian B2B industrial equipment, safety gear, power tools, and live INR prices from IndustryBuying.com. Fast HTTP-only (256 MB RAM) with automatic deduplication.",
+  "version": "1.1",
+  "meta": {
+    "templateId": "python-start"
+  },
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  },
+  "dockerfile": "../Dockerfile"
+}

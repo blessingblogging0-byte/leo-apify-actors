@@ -1,15 +1,22 @@
 # Moglix B2B Industrial Catalog & Price Scraper
 
-Extract Indian B2B industrial products, SKUs, GST prices, brands, and stock from Moglix.com. Pay-per-event ($2/1k results), HTTP-first engine.
+Scrape Indian B2B industrial products, SKUs, brands, and live INR prices across multi-page Moglix.com categories. Fast HTTP-only (256 MB RAM), auto-pagination & deduplication.
 
-## Who Uses This Actor
-B2B procurement price monitoring, industrial SKU catalogs, Indian manufacturing competitor tracking.
+## Key Features
+- **Live INR Prices (`price_inr`)**: Extracts verified rupee prices directly from live catalog pages.
+- **Multi-Page & Multi-URL Deduplication**: Automatically deduplicates across pages and stops cleanly when exhausted.
+- **Ultra-Low Cost (256 MB RAM)**: Pure HTTP engine with zero browser overhead.
+- **AI & Automation Ready**: Full `input_schema.json`, `output_schema.json`, and `dataset_schema.json` included.
+
+## Ideal Use Cases
+- B2B industrial procurement price benchmarking
+- Manufacturing & MRO competitor SKU monitoring
+- Automated Excel/Sheets price feeds for Indian distributors
 
 ## Pricing (Pay-Per-Event)
-- **$2.00 per 1,000 clean records** — no charge for empty or failed pages.
-- Lightweight HTTP-first engine (256 MB RAM, fast cold start).
+- **$2.00 per 1,000 unique records** — no charge for duplicates or failed pages.
 
 ## Sample Output (JSON)
 ```json
-{"source_site": "moglix.com", "name": "Example Item", "url": "https://www.moglix.com/safety-and-security/safety-shoes/116111700", "price_inr": 1499, "currency": "INR", "rating": 4.4, "brand": "Example"}
+{"source_site": "moglix.com", "name": "Hillson No Risk 1 inch PVC Steel Toe Black Gumboots, Size: 8", "price_inr": 449, "currency": "INR", "brand": "Hillson", "rating": null, "url": "https://www.moglix.com/safety-and-security/safety-shoes/116111700", "page_number": 1, "scraped_at": "2026-12-02T00:00:00+00:00"}
 ```

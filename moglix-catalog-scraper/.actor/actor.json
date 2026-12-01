@@ -2,15 +2,15 @@
   "actorSpecification": 1,
   "name": "moglix-catalog-scraper",
   "title": "Moglix B2B Industrial Catalog & Price Scraper",
-  "description": "Extract Indian B2B industrial products, SKUs, GST prices, brands, and stock from Moglix.com. Pay-per-event ($2/1k results), HTTP-first with Playwright fallback.",
-  "version": "1.0",
+  "description": "Scrape Indian B2B industrial products, SKUs, brands, and live INR prices across multi-page Moglix.com categories. Fast HTTP-only (256 MB RAM), auto-pagination & deduplication.",
+  "version": "1.1",
   "meta": {
     "templateId": "python-start"
   },
   "input": "./input_schema.json",
-  "dockerfile": "../Dockerfile",
   "output": "./output_schema.json",
   "storages": {
     "dataset": "./dataset_schema.json"
-  }
+  },
+  "dockerfile": "../Dockerfile"
 }

@@ -2,15 +2,15 @@
   "actorSpecification": 1,
   "name": "bikewale-bikes-scraper",
   "title": "BikeWale India Two-Wheeler Prices & Specs Scraper",
-  "description": "Extract Indian bikes & scooters models, brands, ex-showroom prices, ratings, and listing URLs from BikeWale.com. Pay-per-event ($2/1k results).",
-  "version": "1.0",
+  "description": "Scrape Indian bikes & scooters models, brands, and live ex-showroom INR prices across BikeWale.com brand catalogs. Fast HTTP-only (256 MB RAM) with multi-brand deduplication.",
+  "version": "1.1",
   "meta": {
     "templateId": "python-start"
   },
   "input": "./input_schema.json",
-  "dockerfile": "../Dockerfile",
   "output": "./output_schema.json",
   "storages": {
     "dataset": "./dataset_schema.json"
-  }
+  },
+  "dockerfile": "../Dockerfile"
 }

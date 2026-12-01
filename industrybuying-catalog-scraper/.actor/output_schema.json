@@ -1,0 +1,12 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Extracted Results",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "Results",
+      "description": "Deduplicated items with live INR prices stored in the default dataset.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    }
+  }
+}

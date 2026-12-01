@@ -5,7 +5,7 @@
     "results": {
       "type": "string",
       "title": "Results",
-      "description": "Extracted items with live INR prices stored in the default dataset.",
+      "description": "Deduplicated items with live INR prices stored in the default dataset.",
       "template": "{{links.apiDefaultDatasetUrl}}/items"
     }
   }

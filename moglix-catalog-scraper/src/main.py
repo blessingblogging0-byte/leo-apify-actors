@@ -1,11 +1,13 @@
-"""Apify Store Actor: Moglix B2B Industrial Catalog & Price Scraper (Pay-Per-Event Ready)."""
+"""Apify Store Production Actor: Moglix B2B Industrial Catalog & Price Scraper (v1.1 — Pagination, Dedupe & Live INR Prices)."""
 from __future__ import annotations
 
 import asyncio
 import html as html_lib
 import json
 import re
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import httpx
 from apify import Actor
@@ -14,8 +16,15 @@ H = "https" + "://"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 SITE = "moglix.com"
 DEFAULT_URL = "https://www.moglix.com/safety-and-security/safety-shoes/116111700"
-NOISE_NAMES = {"home", "page not found", "404", "moglix", "bikewale", "shiksha", "safety shoes", "royal enfield", "bikes", "colleges"}
-NOISE_LD_TYPES = {"breadcrumblist", "website", "webpage", "organization", "searchaction", "faqpage", "question"}
+SUPPORTS_PAGE_PARAM = True
+
+NOISE_NAMES = {
+    "home", "page not found", "404", "moglix", "bikewale", "shiksha", "industrybuying",
+    "safety shoes", "safety & security", "royal enfield", "bikes", "colleges", "safety",
+}
+NOISE_LD_TYPES = {
+    "breadcrumblist", "website", "webpage", "organization", "searchaction", "faqpage", "question",
+}
 
 
 def _is_valid_name(name: str) -> bool:
@@ -42,8 +51,25 @@ def _norm_url(raw_url: str) -> str:
     return u
 
 
+def _with_page_param(url: str, page_num: int) -> str:
+    if page_num <= 1:
+        return url
+    parts = urlparse(url)
+    qs = dict(parse_qsl(parts.query, keep_blank_values=True))
+    qs["page"] = str(page_num)
+    return urlunparse((parts.scheme, parts.netloc, parts.path, parts.params, urlencode(qs), parts.fragment))
+
+
+def _infer_brand(name: str, url: str) -> str:
+    u = (url or "").lower()
+    m = re.search(r"/([a-z0-9-]+)-bikes/", u)
+    if m:
+        return m.group(1).replace("-", " ").title()
+    words = [w for w in re.split(r"\s+", (name or "").strip()) if w]
+    return words[0] if words else ""
+
+
 def _enrich_prices_from_body(records: List[Dict[str, Any]], html_text: str) -> List[Dict[str, Any]]:
-    """Fill missing price_inr by matching each record's URL path inside <body> HTML cards."""
     if not records or not html_text:
         return records
     low_html = html_text.lower()
@@ -58,12 +84,10 @@ def _enrich_prices_from_body(records: List[Dict[str, Any]], html_text: str) -> L
         url = str(rec.get("url") or "")
         if not url:
             continue
-        # Extract path suffix for reliable matching (e.g. /mp/msn... or /royalenfield-bikes/hunter-350/)
         path_m = re.search(r"https?://[^/]+(/[^?#]+)", url, re.I)
         path = path_m.group(1).rstrip("/").lower() if path_m else url.rstrip("/").lower()
         if len(path) < 6:
             continue
-        # Search all occurrences of path in <body> and pick the first one with a nearby INR price
         pos = 0
         for _ in range(8):
             idx = low_body.find(path, pos)
@@ -71,7 +95,6 @@ def _enrich_prices_from_body(records: List[Dict[str, Any]], html_text: str) -> L
                 break
             pos = idx + len(path)
             window = body[idx: idx + 2600]
-            # Strip script/style blocks inside window, then tags
             window = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", window, flags=re.I | re.S)
             win_txt = re.sub(r"<[^>]+>", " ", html_lib.unescape(window))
             pm = price_re.search(win_txt)
@@ -83,9 +106,10 @@ def _enrich_prices_from_body(records: List[Dict[str, Any]], html_text: str) -> L
     return records
 
 
-def parse_records(html_text: str, max_items: int) -> List[Dict[str, Any]]:
+def parse_records(html_text: str, max_items: int, category_url: str, page_number: int) -> List[Dict[str, Any]]:
     records: List[Dict[str, Any]] = []
     seen = set()
+    scraped_at = datetime.now(timezone.utc).isoformat()
 
     for raw_ld in re.findall(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html_text or "", re.I | re.S):
         try:
@@ -110,15 +134,19 @@ def parse_records(html_text: str, max_items: int) -> List[Dict[str, Any]]:
                     continue
                 offers = item.get("offers") if isinstance(item.get("offers"), dict) else {}
                 agg = item.get("aggregateRating") if isinstance(item.get("aggregateRating"), dict) else {}
+                brand = (item.get("brand", {}).get("name") if isinstance(item.get("brand"), dict) else item.get("brand")) or _infer_brand(name, url)
                 seen.add(key)
                 records.append({
                     "source_site": SITE,
                     "name": name[:160],
-                    "url": url,
                     "price_inr": _parse_price(offers.get("price") or offers.get("lowPrice") or item.get("price")),
                     "currency": str(offers.get("priceCurrency") or "INR"),
+                    "brand": str(brand)[:80],
                     "rating": agg.get("ratingValue"),
-                    "brand": (item.get("brand", {}).get("name") if isinstance(item.get("brand"), dict) else item.get("brand")) or "",
+                    "url": url,
+                    "category_url": category_url,
+                    "page_number": page_number,
+                    "scraped_at": scraped_at,
                 })
                 if len(records) >= max_items:
                     return _enrich_prices_from_body(records, html_text)
@@ -137,14 +165,18 @@ def parse_records(html_text: str, max_items: int) -> List[Dict[str, Any]]:
                         key = u or nm.strip().lower()
                         if key not in seen:
                             seen.add(key)
+                            brand = str(cur.get("brandName") or cur.get("makeName") or _infer_brand(nm, u))
                             records.append({
                                 "source_site": SITE,
                                 "name": html_lib.unescape(nm.strip())[:160],
-                                "url": u,
                                 "price_inr": pr,
                                 "currency": "INR",
+                                "brand": brand[:80],
                                 "rating": cur.get("rating") or cur.get("avgRating"),
-                                "brand": str(cur.get("brandName") or cur.get("makeName") or ""),
+                                "url": u,
+                                "category_url": category_url,
+                                "page_number": page_number,
+                                "scraped_at": scraped_at,
                             })
                     for v in cur.values():
                         if isinstance(v, (dict, list)):
@@ -162,61 +194,106 @@ def parse_records(html_text: str, max_items: int) -> List[Dict[str, Any]]:
                 break
             href = m.group(1).strip()
             low_href = href.lower()
-            if not (("/mp/" in low_href) or ("-bikes/" in low_href and low_href.count("/") >= 3) or ("/college/" in low_href) or ("/university/" in low_href)):
+            is_item = (
+                ("/mp/" in low_href)
+                or ("-bikes/" in low_href and low_href.count("/") >= 3)
+                or ("-fam" in low_href)
+                or ("/college/" in low_href)
+            )
+            if not is_item:
                 continue
             name = re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", m.group(2)))).strip()
             url = _norm_url(href)
             if not _is_valid_name(name) or len(name) > 140 or url in seen:
                 continue
             win = re.sub(r"<[^>]+>", " ", html_lib.unescape(html_text[m.end(): m.end() + 450]))
-            pr_m = re.search(r"(?:₹|Rs\.?)\s*([\d,]{3,10})", win, re.I)
+            pr_m = re.search(r"(?:₹|Rs\.?)\s*([\d,]{2,10})", win, re.I)
             seen.add(url)
             records.append({
                 "source_site": SITE,
                 "name": name[:160],
-                "url": url,
                 "price_inr": _parse_price(pr_m.group(1)) if pr_m else None,
                 "currency": "INR",
+                "brand": _infer_brand(name, url)[:80],
                 "rating": None,
-                "brand": "",
+                "url": url,
+                "category_url": category_url,
+                "page_number": page_number,
+                "scraped_at": scraped_at,
             })
 
     return _enrich_prices_from_body(records[:max_items], html_text)
+
+
+async def _fetch_text(client: httpx.AsyncClient, proxy_cfg: Any, url: str) -> Optional[str]:
+    proxy_url = await proxy_cfg.new_url() if proxy_cfg else None
+    if proxy_url:
+        async with httpx.AsyncClient(
+            proxy=proxy_url,
+            headers={"User-Agent": UA, "Accept-Language": "en-IN,en;q=0.9"},
+            follow_redirects=True,
+            timeout=25.0,
+        ) as pclient:
+            resp = await pclient.get(url)
+    else:
+        resp = await client.get(url)
+    if resp.status_code >= 400:
+        Actor.log.warning(f"Skipping {url}: HTTP {resp.status_code}")
+        return None
+    return resp.text
 
 
 async def main() -> None:
     async with Actor:
         inp = await Actor.get_input() or {}
         start_urls = inp.get("startUrls") or [{"url": DEFAULT_URL}]
-        max_items = int(inp.get("maxItems") or 100)
+        max_items = max(1, min(5000, int(inp.get("maxItems") or 200)))
+        max_pages = max(1, min(50, int(inp.get("maxPages") or 5)))
         proxy_cfg = await Actor.create_proxy_configuration(actor_proxy_input=inp.get("proxyConfiguration"))
-        pushed = 0
 
-        async with httpx.AsyncClient(headers={"User-Agent": UA, "Accept-Language": "en-IN,en;q=0.9"}, follow_redirects=True, timeout=20.0) as client:
+        pushed = 0
+        global_seen = set()
+
+        async with httpx.AsyncClient(
+            headers={"User-Agent": UA, "Accept-Language": "en-IN,en;q=0.9"},
+            follow_redirects=True,
+            timeout=25.0,
+        ) as client:
             for entry in start_urls:
                 if pushed >= max_items:
                     break
-                url = entry.get("url") if isinstance(entry, dict) else str(entry)
-                if not url:
+                base_url = entry.get("url") if isinstance(entry, dict) else str(entry)
+                if not base_url:
                     continue
-                proxy_url = await proxy_cfg.new_url() if proxy_cfg else None
-                try:
-                    if proxy_url:
-                        async with httpx.AsyncClient(proxy=proxy_url, headers={"User-Agent": UA}, follow_redirects=True, timeout=20.0) as pclient:
-                            resp = await pclient.get(url)
-                    else:
-                        resp = await client.get(url)
-                    if resp.status_code >= 400:
-                        Actor.log.warning(f"Skipping {url}: HTTP {resp.status_code}")
-                        continue
-                    rows = parse_records(resp.text, max_items - pushed)
-                    for row in rows:
-                        await Actor.push_data(row)
-                        pushed += 1
-                except Exception as exc:
-                    Actor.log.warning(f"Fetch failed for {url}: {exc}")
+                pages_to_try = max_pages if SUPPORTS_PAGE_PARAM else 1
+                for page_num in range(1, pages_to_try + 1):
+                    if pushed >= max_items:
+                        break
+                    page_url = _with_page_param(base_url, page_num)
+                    try:
+                        html_text = await _fetch_text(client, proxy_cfg, page_url)
+                        if not html_text:
+                            break
+                        rows = parse_records(html_text, max_items - pushed, base_url, page_num)
+                        new_on_page = 0
+                        for row in rows:
+                            dedupe_key = row.get("url") or row.get("name", "").lower()
+                            if dedupe_key in global_seen:
+                                continue
+                            global_seen.add(dedupe_key)
+                            await Actor.push_data(row)
+                            pushed += 1
+                            new_on_page += 1
+                            if pushed >= max_items:
+                                break
+                        Actor.log.info(f"Page {page_num} ({page_url}): pushed {new_on_page} unique records (total={pushed})")
+                        if new_on_page == 0:
+                            break
+                    except Exception as exc:
+                        Actor.log.warning(f"Fetch failed for {page_url}: {exc}")
+                        break
 
-        Actor.log.info(f"Completed {SITE} run: pushed {pushed} clean records.")
+        Actor.log.info(f"Completed {SITE} run: pushed {pushed} unique records.")
 
 
 if __name__ == "__main__":
