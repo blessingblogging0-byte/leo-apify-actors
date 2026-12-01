@@ -23,7 +23,7 @@ NOISE_NAMES = {
     "safety shoes", "safety & security", "royal enfield", "bikes", "colleges", "safety",
 }
 NOISE_LD_TYPES = {
-    "breadcrumblist", "website", "webpage", "organization", "searchaction", "faqpage", "question",
+    "breadcrumblist", "website", "webpage", "organization", "searchaction", "faqpage", "question", "table",
 }
 
 
@@ -198,6 +198,7 @@ def parse_records(html_text: str, max_items: int, category_url: str, page_number
                 ("/mp/" in low_href)
                 or ("-bikes/" in low_href and low_href.count("/") >= 3)
                 or ("-fam" in low_href)
+                or bool(re.search(r"-[a-z]{2,4}\.[a-z]{2,5}\.\d{4,}", low_href))
                 or ("/college/" in low_href)
             )
             if not is_item:
