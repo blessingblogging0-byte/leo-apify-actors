@@ -226,22 +226,37 @@ def parse_records(html_text: str, max_items: int, category_url: str, page_number
     return _enrich_prices_from_body(records[:max_items], html_text)
 
 
+BROWSER_HEADERS = {
+    "User-Agent": UA,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+}
+
+
 async def _fetch_text(client: httpx.AsyncClient, proxy_cfg: Any, url: str) -> Optional[str]:
-    proxy_url = await proxy_cfg.new_url() if proxy_cfg else None
-    if proxy_url:
-        async with httpx.AsyncClient(
-            proxy=proxy_url,
-            headers={"User-Agent": UA, "Accept-Language": "en-IN,en;q=0.9"},
-            follow_redirects=True,
-            timeout=25.0,
-        ) as pclient:
-            resp = await pclient.get(url)
-    else:
-        resp = await client.get(url)
-    if resp.status_code >= 400:
-        Actor.log.warning(f"Skipping {url}: HTTP {resp.status_code}")
-        return None
-    return resp.text
+    attempts = [True, True, False] if proxy_cfg else [False]
+    last_code = 0
+    for use_proxy in attempts:
+        try:
+            if use_proxy and proxy_cfg:
+                proxy_url = await proxy_cfg.new_url()
+                async with httpx.AsyncClient(
+                    proxy=proxy_url, headers=BROWSER_HEADERS, follow_redirects=True, timeout=25.0
+                ) as pclient:
+                    resp = await pclient.get(url)
+            else:
+                resp = await client.get(url, headers=BROWSER_HEADERS)
+            last_code = resp.status_code
+            if 200 <= resp.status_code < 400:
+                return resp.text
+        except Exception as exc:
+            Actor.log.warning(f"Attempt failed for {url}: {exc}")
+    Actor.log.warning(f"Skipping {url}: HTTP {last_code}")
+    return None
 
 
 async def main() -> None:
